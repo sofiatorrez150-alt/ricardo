@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ricardo's Birthday Quest</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111522;color:#f5f0df;font-family:monospace;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:12px}
+.wrap{width:min(960px,100%);text-align:center}h1{font-size:clamp(18px,4vw,28px);margin:4px 0 10px;color:#f6d98a;letter-spacing:1px}
+.panel{background:#20243a;border:4px solid #77738f;box-shadow:0 0 0 4px #0b0d17;padding:10px;border-radius:8px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#75b94b;border:3px solid #111522;touch-action:none}
+.hud{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:clamp(11px,2.5vw,15px);margin:7px 2px 10px}
+.msg{min-height:48px;padding:10px;background:#171b2c;border:2px solid #77738f;line-height:1.5;font-size:clamp(11px,2.6vw,14px)}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:12px auto 0;max-width:390px;touch-action:none}
+.move{display:flex;gap:8px}.jump{width:82px;height:68px;border-radius:16px;background:#8a4b62}
+button{font:bold 20px monospace;color:#fff4d4;background:#454a68;border:3px solid #9993b4;border-radius:10px;min-width:58px;min-height:58px;box-shadow:0 3px #171a2a;touch-action:none}
+button:active{transform:translateY(2px);box-shadow:0 1px #171a2a;background:#626b91}
+.jump:disabled{opacity:.45}.hint{font-size:11px;color:#c7c2d8;margin-top:10px}
+.overlay{display:none;position:fixed;inset:0;background:#090b13cc;align-items:center;justify-content:center;padding:20px;z-index:5}
+.dialog{max-width:360px;width:100%;background:#20243a;border:4px solid #aaa0c4;padding:22px;border-radius:10px;box-shadow:0 0 0 5px #090b13}
+.dialog h2{color:#ffe28a;font-size:20px}.dialog p{line-height:1.5}.dialog button{min-height:48px;padding:8px 18px}
+@media(max-width:480px){.controls{max-width:330px}.move button{min-width:54px}.jump{width:76px}}
+
+.iris{position:fixed;inset:0;z-index:20;background:#05060b;clip-path:circle(0% at 50% 50%);pointer-events:none}
+.iris.close{animation:irisClose .65s ease-in forwards}
+.iris.open{animation:irisOpen .65s ease-out forwards}
+@keyframes irisClose{to{clip-path:circle(150% at 50% 50%)}}
+@keyframes irisOpen{from{clip-path:circle(150% at 50% 50%)}to{clip-path:circle(0% at 50% 50%)}}
+
+ .map-dialog{max-width:620px;width:100%;background:linear-gradient(145deg,#32235f,#182d59 65%,#174b68);border:5px solid #ffdb75;padding:16px;border-radius:18px;box-shadow:0 0 0 5px #10152b,0 10px 0 #11152a;text-align:center}
+ .map-dialog h2{color:#fff08a;margin:4px 0 8px;font-size:clamp(18px,4vw,23px);text-shadow:3px 3px #a43e83,5px 5px #17234a;letter-spacing:1px}
+ .map-board{position:relative;height:340px;overflow:hidden;border:5px solid #ffe18a;border-radius:20px;margin:14px 0;background:linear-gradient(180deg,#65d9f5 0%,#4bb8db 48%,#247fae 100%);box-shadow:inset 0 0 0 5px #246d91,inset 0 -22px 0 #246d91}
+ .map-board:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 14% 18%,#fff7d8 0 4%,transparent 4.5%),radial-gradient(ellipse at 18% 17%,#fff7d8 0 3%,transparent 3.5%),radial-gradient(ellipse at 78% 10%,#fff7d8 0 5%,transparent 5.5%),radial-gradient(ellipse at 84% 12%,#fff7d8 0 3%,transparent 3.5%),radial-gradient(#ffffff55 1.4px,transparent 1.8px);background-size:auto,auto,auto,auto,20px 20px;opacity:.8}
+ .map-board:after{content:"☀";position:absolute;right:7%;top:5%;font-size:38px;color:#fff06c;text-shadow:2px 3px #ef9b42;filter:drop-shadow(0 0 7px #fff3a1)}
+ .map-island{position:absolute;border:5px solid #5a9b48;background:linear-gradient(145deg,#b9f06f,#5bc76c 65%,#36a96c);border-radius:48% 42% 50% 38%;box-shadow:5px 7px #246d61,inset 0 0 0 5px #e4f68b;z-index:1}
+ .island-a{left:-4%;top:48%;width:39%;height:43%;transform:rotate(-13deg)}.island-b{left:31%;top:8%;width:39%;height:43%;transform:rotate(10deg);background:linear-gradient(145deg,#d2f77b,#78d76d 70%,#48b879)}.island-c{right:-6%;top:47%;width:43%;height:47%;transform:rotate(-12deg);background:linear-gradient(145deg,#b8ee70,#55c66c 70%,#269d69)}
+ .map-river{position:absolute;left:4%;top:31%;width:93%;height:54%;border:17px solid #278ed1;border-top-color:#46c5f0;border-bottom-color:#46c5f0;border-left-color:transparent;border-right-color:transparent;border-radius:50%;transform:rotate(-13deg);opacity:1;filter:drop-shadow(2px 4px #145a91);z-index:2}
+ .map-path{position:absolute;left:8%;top:65%;width:83%;height:4px;border-top:8px dashed #fff4b4;transform:rotate(-18deg);filter:drop-shadow(2px 3px #9b673b);z-index:3}
+ .flag{position:absolute;z-index:5;font-size:31px;filter:drop-shadow(2px 3px #315044);transform:translate(-50%,-50%);text-shadow:1px 1px #fff}.flag.f1{left:30%;top:50%}.flag.f2{left:57%;top:72%}.flag.f3{left:82%;top:38%}.flag.final{left:91%;top:15%;font-size:38px}
+ .ricardo-marker{position:absolute;z-index:7;left:8%;top:72%;width:40px;height:56px;line-height:1;transform:translate(-50%,-70%);transition:left .55s ease,top .55s ease;filter:drop-shadow(2px 4px #173b39);overflow:visible}.ricardo-marker svg{width:100%;height:100%;overflow:visible;image-rendering:pixelated}
+ .map-sparkle{position:absolute;z-index:4;color:#fff36b;font-size:25px;animation:twinkle 1.5s ease-in-out infinite alternate;text-shadow:2px 2px #d65aab}.sparkle-one{left:20%;top:17%}.sparkle-two{right:19%;bottom:13%}
+ .map-tree{position:absolute;z-index:4;font-size:29px;filter:drop-shadow(2px 3px #285e45)}.tree-one{left:12%;top:52%}.tree-two{left:45%;top:16%}.tree-three{right:12%;top:56%}.map-rock{position:absolute;z-index:4;font-size:22px}
+ .map-note{font-size:13px;line-height:1.5;color:#fff3ce;text-shadow:1px 2px #14294b}
+ #mapContinue{background:linear-gradient(#ffcf58,#ed8d37);border-color:#fff0a5;color:#44244e;box-shadow:0 4px #9b4e36;font-size:17px;padding:8px 20px}
+ @media(max-width:420px){.map-board{height:275px}.map-dialog{padding:12px}.flag{font-size:26px}.flag.final{font-size:32px}.ricardo-marker{width:34px;height:48px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>✦ RICARDO'S BIRTHDAY QUEST ✦</h1>
+<div class="panel">
+<div class="hud"><span id="mission">NIVEL 1: aventura del jardín</span><span id="count">★ 0 / 3</span></div>
+<canvas id="game" width="640" height="360" aria-label="Videojuego pixel art"></canvas>
+<div class="msg" id="message">¡Comienza la aventura! Salta los obstáculos y encuentra las 3 estrellas.</div>
+</div>
+<div class="controls">
+<div class="move"><button data-dir="left" aria-label="Mover a la izquierda">◀</button><button data-dir="right" aria-label="Mover a la derecha">▶</button></div>
+<button class="jump" id="jump">⬆ SALTAR</button>
+<button class="jump" id="fire" style="background:#b94b36;display:none">🔥 FUEGO</button>
+<button class="jump" id="kick" style="background:#357b55;display:none">⚽ PATEAR</button>
+</div>
+<div class="hint" id="hint">Usa ◀ ▶ para moverte y SALTAR para brincar.</div>
+</div>
+<div class="overlay" id="intro" style="display:flex"><div class="dialog"><h2>¡RICARDO, A JUGAR!</h2><p>Hay tres retos esperándote: consigue las estrellas, vence al monstruo y mete tres goles. ¡A ver si puedes con todos!</p><button id="startGame">¡VAMOS!</button></div></div>
+<div class="overlay" id="overlay"><div class="dialog"><h2 id="overTitle">¡Inténtalo otra vez!</h2><p id="overText">Puedes volver a intentarlo.</p><button id="overButton">REINICIAR NIVEL</button></div></div>
+
+<div class="overlay" id="mapOverlay">
+ <div class="map-dialog">
+  <h2>✦ MAPA DE AVENTURA ✦</h2>
+  <p class="map-note" id="mapNote">¡Sigue avanzando por el camino!</p>
+  <div class="map-board">
+   <div class="map-island island-a"></div><div class="map-island island-b"></div><div class="map-island island-c"></div>
+    <div class="map-river"></div><div class="map-path"></div>
+   <span class="map-tree tree-one">🌳</span><span class="map-tree tree-two">🌴</span><span class="map-tree tree-three">🌲</span><span class="map-rock" style="left:68%;top:83%">🪨</span>
+   <span class="flag f1">🏁</span><span class="flag f2">🏁</span><span class="flag f3">🏁</span><span class="flag final">🏁</span>
+   <span class="map-sparkle sparkle-one">✦</span><span class="map-sparkle sparkle-two">✧</span>
+   <span class="ricardo-marker" id="ricardoMarker" aria-label="Ricardo avanzando por el mapa"><svg viewBox="0 0 32 46" shape-rendering="crispEdges" aria-hidden="true"><rect x="10" y="2" width="12" height="11" fill="#b9794d"/><rect x="7" y="1" width="6" height="6" fill="#241b19"/><rect x="13" y="0" width="6" height="6" fill="#2a201d"/><rect x="19" y="2" width="6" height="6" fill="#241b19"/><rect x="11" y="6" width="2" height="2" fill="#201a18"/><rect x="19" y="6" width="2" height="2" fill="#201a18"/><rect x="9" y="13" width="14" height="5" fill="#b9794d"/><rect x="6" y="17" width="20" height="15" fill="#55565a"/><rect x="11" y="20" width="10" height="7" fill="#aaa9a6"/><rect x="2" y="18" width="5" height="12" fill="#b9794d"/><rect x="25" y="18" width="5" height="12" fill="#b9794d"/><rect x="8" y="31" width="7" height="10" fill="#171923"/><rect x="17" y="31" width="7" height="10" fill="#171923"/><rect x="5" y="40" width="10" height="5" fill="#e7e4dc"/><rect x="17" y="40" width="10" height="5" fill="#e7e4dc"/></svg></span>
+  </div>
+  <p class="map-note" id="mapSubNote">¡Ricardo está cada vez más cerca!</p>
+  <button id="mapContinue">CONTINUAR</button>
+ </div>
+</div>
+<div class="iris" id="iris"></div>
+
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=640,H=360;
+ctx.imageSmoothingEnabled=false;
+const $=id=>document.getElementById(id);
+const keys={};let touchDir=null,level=1,score=0,stars=0,gameOver=false,won=false,frame=0;
+const player={x:48,y:286,w:22,h:30,vx:0,vy:0,onGround:true,face:1,inv:0};
+let enemies=[],collectibles=[],goal={},monster=null,ball=null,shots=0,fireballs=[],enemyShots=[],guardFrames=0,mapStep=0,finaleReady=false;
+const ground=320;
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function txt(t,x,y,s=12,col='#fff2cf'){ctx.font=`${s}px monospace`;ctx.fillStyle=col;ctx.fillText(t,x,y)}
+function resetPlayer(){player.x=48;player.y=ground-player.h;player.vx=player.vy=0;player.onGround=true;player.inv=45}
+function setMessage(t){$('message').textContent=t}
+function irisTransition(callback){
+ const iris=$('iris');
+ iris.className='iris close';
+ setTimeout(()=>{
+  callback();
+  iris.className='iris open';
+  setTimeout(()=>{iris.className='iris'},680);
+ },680);
+}
+function showAdventureMap(step){
+ const routes=[
+  [{x:8,y:72},{x:13,y:66},{x:18,y:60},{x:23,y:55},{x:30,y:50}],
+  [{x:30,y:50},{x:36,y:43},{x:42,y:39},{x:48,y:48},{x:53,y:60},{x:57,y:72}],
+  [{x:57,y:72},{x:64,y:68},{x:69,y:59},{x:74,y:51},{x:78,y:44},{x:82,y:38},{x:86,y:29},{x:91,y:15}]
+ ];
+ const marker=$('ricardoMarker'),route=routes[Math.min(step-1,2)],from=route[0];
+ $('mapNote').textContent=step<3?'¡Bien hecho! Ricardo sigue su camino hacia la siguiente banderita.':'¡Completó los tres desafíos y llegó al tesoro final!';
+ $('mapSubNote').textContent=step<3?'¡Una nueva aventura lo espera más adelante!':'¡Su sorpresa final ya está lista!';
+ $('mapContinue').textContent=step<3?'CONTINUAR':'VER SORPRESA';
+ marker.style.transition='none';marker.style.left=from.x+'%';marker.style.top=from.y+'%';
+ $('mapOverlay').style.display='flex';
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  route.slice(1).forEach((point,i)=>setTimeout(()=>{marker.style.transition='left .55s ease, top .55s ease';marker.style.left=point.x+'%';marker.style.top=point.y+'%';},(i+1)*570));
+ }));
+ mapStep=step;
+}
+function startLevel(n){
+ level=n;gameOver=false;won=false;score=0;stars=0;shots=0;ball=null;resetPlayer();$('fire').style.display=n===2?'inline-block':'none';$('kick').style.display='none';
+ $('overlay').style.display='none';
+ if(n===1){
+  $('mission').textContent='NIVEL 1: jardín de aventuras';$('count').textContent='★ 0 / 3';
+  $('hint').textContent='Salta sobre los troncos, evita a los bichitos y reúne 3 estrellas.';
+  collectibles=[{x:175,y:265,got:false},{x:355,y:225,got:false},{x:535,y:265,got:false}];
+  enemies=[{x:230,y:ground-22,w:24,h:22,v:1.25,kind:'slime'},{x:430,y:ground-22,w:24,h:22,v:-1.4,kind:'bug'}];
+  goal={x:590,y:ground-50,w:28,h:50};monster=null;
+  setMessage('¡Vamos! Reúne las 3 estrellas y llega a la bandera. ¡Cuidado con los bichitos!');
+ }else if(n===2){
+  $('mission').textContent='NIVEL 2: duelo de bolas de fuego';$('count').textContent='MONSTRUO: 5 ♥';
+  $('hint').textContent='Pulsa FUEGO para lanzar bolas de fuego. Ataca cuando el monstruo baje su defensa y esquiva sus ataques.';
+  collectibles=[];enemies=[];
+  monster={x:470,y:ground-88,w:70,h:88,hp:5,max:5,v:-.65,guard:0,attackTimer:70};fireballs=[];enemyShots=[];guardFrames=0;
+  goal={x:590,y:ground-50,w:28,h:50};
+  setMessage('¡Un monstruo protege la salida! Lanza bolas de fuego cuando no tenga su escudo y esquiva sus proyectiles.');
+ }else{
+  $('mission').textContent='NIVEL 3: ¡a marcar goles!';$('count').textContent='GOLES: 0 / 3';
+  $('hint').textContent='Mueve al jugador y acércate al balón y pulsa PATEAR para mandarlo a la portería.';
+  collectibles=[];enemies=[];monster=null;goal={x:560,y:ground-92,w:48,h:92};
+  ball={x:165,y:ground-18,r:10,vx:0,vy:0};setMessage('¡Último desafío! Marca 3 goles en la portería.');
+ }
+}
+function drawPlayer(){
+ const x=player.x,y=player.y;
+ rect(x+3,y+27,18,4,'#397342');rect(x+5,y+17,6,11,'#171923');rect(x+12,y+17,7,11,'#171923');
+ rect(x+2,y+29,10,4,'#e7e4dc');rect(x+13,y+29,10,4,'#e7e4dc');
+ rect(x+1,y+12,4,9,'#b9794d');rect(x+19,y+12,4,9,'#b9794d');rect(x+4,y+9,15,12,'#55565a');txt('23',x+7,y+18,8,'#aaa9a6');
+ rect(x+9,y+5,6,5,'#b9794d');rect(x+5,y-1,14,10,'#b9794d');
+ rect(x+4,y-3,5,5,'#241b19');rect(x+8,y-6,5,6,'#2a201d');rect(x+13,y-5,5,6,'#241b19');rect(x+17,y-2,4,5,'#2a201d');
+ rect(x+8,y+3,2,2,'#201a18');rect(x+15,y+3,2,2,'#201a18');rect(x+11,y+6,3,1,'#6d302b');
+}
+function drawBackground(){
+ if(level===1){
+  rect(0,0,W,H,'#74d7f2');rect(0,0,W,205,'#8ee5ff');
+  // Nubes, colinas y arcoíris de fondo
+  [[55,48],[260,75],[485,42]].forEach(([x,y])=>{rect(x,y,48,12,'#fff8df');rect(x+10,y-9,28,12,'#fff8df');rect(x+20,y+8,38,9,'#fff8df')});
+  rect(0,190,180,65,'#70d66b');rect(145,175,190,80,'#5bc96a');rect(390,185,250,70,'#70d66b');
+  // Césped a cuadros vivos
+  rect(0,0,W,H,'#9be66e');rect(0,0,W,215,'#8ee5ff');
+  for(let y=215;y<H;y+=16)for(let x=0;x<W;x+=16)if((x/16+y/16)%2===0)rect(x,y,16,16,'#8cdb55');
+  // Árboles y flores multicolores
+  for(let x=35;x<620;x+=145){rect(x+10,250,14,70,'#9b5b32');rect(x,225,36,38,'#22a65a');rect(x+5,215,26,30,'#39c96b')}
+  [[90,290],[145,270],[375,286],[520,270],[585,300]].forEach(([x,y],i)=>{rect(x,y,5,5,['#ff5c8a','#ffd447','#bd82ff','#ff8b42','#fff0a6'][i]);rect(x+5,y+3,4,4,'#fff')});
+  rect(0,ground,W,40,'#e9b75d');for(let x=0;x<W;x+=32){rect(x,ground+6,16,3,'#fff0a6');}
+  // Plataformas de colores
+  rect(135,278,72,10,'#e85d9e');rect(320,242,75,10,'#8c6cff');rect(495,278,58,10,'#ff8b42');
+ }else if(level===2){
+  // Arena fantástica: cielo violeta, montañas turquesa y lava brillante.
+  rect(0,0,W,H,'#6c43a5');rect(0,0,W,210,'#a96bd0');
+  rect(0,32,W,5,'#f6a5e8');rect(0,42,W,3,'#ffd76d');
+  for(let i=0;i<8;i++){let x=i*90-20;rect(x,118,58,70,'#287e91');rect(x+14,96,34,28,'#36b8ad');rect(x+5,142,50,8,'#58d6c2');}
+  for(let i=0;i<7;i++){let x=i*105;rect(x,205,62,18,'#ed6d8c');rect(x+12,193,38,12,'#ffb35c')}
+  rect(0,ground,W,40,'#51346e');rect(0,ground,W,8,'#ffb45c');
+  for(let x=12;x<W;x+=55){rect(x,ground+13,22,7,'#e87d57');rect(x+8,ground+22,12,5,'#ffdc68')}
+ }else{
+  // Estadio de fútbol alegre y luminoso, con gradas de colores.
+  rect(0,0,W,H,'#49bde8');rect(0,0,W,215,'#76d9f5');
+  rect(0,82,W,76,'#f6a5cb');rect(0,94,W,9,'#ffe47a');rect(0,139,W,8,'#8b65d8');
+  for(let x=8;x<W;x+=34){rect(x,108,18,23,'#fff0d0');rect(x+4,113,10,13,['#ef5b76','#f5a23c','#51b9a5','#8c70df'][Math.floor(x/34)%4]);}
+  rect(0,215,W,105,'#39b95d');
+  for(let x=0;x<W;x+=40)rect(x,ground,20,40,(x/40)%2===0?'#f6df73':'#fff1b5');
+  rect(0,ground-8,W,8,'#b6ed62');
+  // portería
+  rect(552,ground-95,8,95,'#f5f0df');rect(552,ground-95,58,8,'#f5f0df');rect(602,ground-95,8,95,'#f5f0df');
+  for(let y=ground-80;y<ground;y+=15)rect(560,y,42,2,'#d2d8d7');
+ }
+}
+function draw(){
+ drawBackground();
+ if(level===1){
+  // troncos que funcionan como obstáculos
+  rect(280,ground-18,38,18,'#8b5935');rect(285,ground-23,28,6,'#b77b45');
+  rect(465,ground-15,34,15,'#8b5935');
+  collectibles.forEach(o=>{if(!o.got){txt('★',o.x,o.y,22,'#ffe36c')}});
+  enemies.forEach(e=>drawEnemy(e));
+  rect(goal.x,goal.y,5,goal.h,'#f4e6bd');rect(goal.x+5,goal.y,23,15,'#e65c69');txt('META',goal.x-4,goal.y-8,9);
+ }else if(level===2){
+  if(monster)drawMonster();
+  rect(goal.x,goal.y,5,goal.h,'#f4e6bd');rect(goal.x+5,goal.y,23,15,'#e65c69');
+  fireballs.forEach(f=>{ctx.beginPath();ctx.arc(f.x,f.y,7,0,Math.PI*2);ctx.fillStyle='#ff9b36';ctx.fill();ctx.beginPath();ctx.arc(f.x-2,f.y-2,3,0,Math.PI*2);ctx.fillStyle='#fff2a1';ctx.fill()});
+  enemyShots.forEach(f=>{ctx.beginPath();ctx.arc(f.x,f.y,7,0,Math.PI*2);ctx.fillStyle='#a56bdf';ctx.fill()});
+ }else if(level===3&&ball){
+  rect(ball.x-8,ground-2,16,2,'#24643e');ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fillStyle='#f5f0df';ctx.fill();ctx.strokeStyle='#222';ctx.stroke();
+  txt('⚽',ball.x-10,ball.y+5,17,'#fff');
+ }
+ if(player.inv%8<4)drawPlayer();
+ if(won){rect(155,120,330,90,'#22263b');txt(level===3?'¡CAMPEÓN!':'¡DESAFÍO SUPERADO!',190,157,19,'#ffe28a');txt(level===3?'¡Golazo!':'¡Se abre el siguiente desafío!',190,182,12)}
+}
+function drawEnemy(e){
+ if(e.kind==='slime'){rect(e.x,e.y+8,e.w,e.h-8,'#4cbd77');rect(e.x+4,e.y,e.w-8,12,'#6be39a');rect(e.x+6,e.y+8,3,4,'#15202a');rect(e.x+16,e.y+8,3,4,'#15202a')}
+ else{rect(e.x+4,e.y+6,16,15,'#db8843');rect(e.x,e.y+2,6,6,'#6c3b2b');rect(e.x+18,e.y+2,6,6,'#6c3b2b');rect(e.x+8,e.y+11,3,3,'#222');rect(e.x+16,e.y+11,3,3,'#222')}
+}
+function drawMonster(){
+ let t=monster;rect(t.x+18,t.y+20,36,65,'#8b3fd1');rect(t.x+8,t.y+35,18,40,'#ec5b9b');rect(t.x+48,t.y+35,18,40,'#ec5b9b');
+ rect(t.x+17,t.y+4,40,30,'#d66cf0');rect(t.x+22,t.y+15,7,6,'#fff36b');rect(t.x+45,t.y+15,7,6,'#fff36b');
+ rect(t.x+28,t.y+27,18,4,'#40264f');rect(t.x+15,t.y+80,20,8,'#38284e');rect(t.x+40,t.y+80,20,8,'#38284e');
+ if(t.guard>0){ctx.strokeStyle='#74dcff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(t.x+35,t.y+45,53,-1.1,1.1);ctx.stroke();txt('ESCUDO',t.x+4,t.y-14,9,'#9cecff')}
+ for(let i=0;i<t.max;i++)txt(i<t.hp?'♥':'♡',t.x-2+i*15,t.y-25,13,'#ff8a9b');
+}
+function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function lose(msg){
+ if(gameOver||won)return;gameOver=true;setMessage(msg);$('overTitle').textContent='¡Uy! Inténtalo otra vez';$('overText').textContent='No pasa nada. Puedes reiniciar este nivel y volver a probar.';$('overButton').textContent='REINICIAR NIVEL';$('overlay').style.display='flex';
+}
+function winLevel(){
+ if(won)return;won=true;
+ if(level<3){setMessage('¡Desafío superado! Pulsa CONTINUAR para desbloquear el siguiente mundo.');$('overTitle').textContent='¡Nivel completado!';$('overText').textContent='¡Bien hecho! El siguiente desafío ya está desbloqueado.';$('overButton').textContent='CONTINUAR';$('overlay').style.display='flex'}
+ else{setMessage('¡Completaste los tres desafíos! ¡Feliz cumpleaños, Ricardo!');$('overTitle').textContent='¡FELIZ CUMPLEAÑOS, RICARDO!';$('overText').textContent='Completaste los tres mundos de esta aventura. ★';$('overButton').textContent='JUGAR DE NUEVO';$('overlay').style.display='flex'}
+}
+function castFire(){
+ if(level!==2||gameOver||won||!monster)return;
+ if(fireballs.length<3){fireballs.push({x:player.x+player.w+2,y:player.y+13,vx:5.2});setMessage('¡Bola de fuego lanzada!');}
+}
+function jump(){
+ if(gameOver||won)return;
+ if(player.onGround){player.vy=-10.5;player.onGround=false}
+}
+function kickBall(){
+ if(level!==3||!ball||gameOver||won)return;
+ const distance=Math.abs((player.x+player.w/2)-ball.x);
+ if(distance>64){setMessage('Acércate un poquito más al balón para patear.');return;}
+ if(ball.vx!==0){setMessage('¡Espera a que el balón vuelva!');return;}
+ // Chuta hacia la portería, con una parábola suave y velocidad constante.
+ ball.vx=8.4;ball.vy=-3.2;
+ $('kick').style.display='none';
+ setMessage('¡Le pegaste al balón! ¡Que entre en la portería!');
+}
+function update(){
+ if(gameOver||won)return;frame++;
+ let dir=(keys.ArrowRight||keys.d||touchDir==='right'?1:0)-(keys.ArrowLeft||keys.a||touchDir==='left'?1:0);
+ player.vx=dir*3;player.x=Math.max(0,Math.min(W-player.w,player.x+player.vx));
+ player.vy+=.48;player.y+=player.vy;
+ if(player.y+player.h>=ground){player.y=ground-player.h;player.vy=0;player.onGround=true}else player.onGround=false;
+ if(player.inv>0)player.inv--;
+ if(level===1){
+  collectibles.forEach(o=>{if(!o.got&&Math.hypot(player.x+11-o.x,player.y+12-o.y)<25){o.got=true;stars++;$('count').textContent=`★ ${stars} / 3`;setMessage('¡Estrella conseguida! Sigue buscando.')}});
+  enemies.forEach(e=>{
+   e.x+=e.v;if(e.x<80||e.x>550)e.v*=-1;
+   if(overlap(player,e)){
+    const landingOnTop = player.vy>0 && (player.y+player.h-e.y)<22;
+    if(landingOnTop){e.x=-100;player.vy=-7;setMessage('¡Saltaste encima del bichito! ¡Bien hecho!');}
+    // El contacto lateral ya no reinicia el nivel de inmediato.
+   }
+  });
+  // Los troncos son decorativos en esta versión: no reinician el nivel.
+  if(stars===3&&player.x>goal.x-15)winLevel();
+ }else if(level===2){
+  if(monster){
+   monster.x+=monster.v;if(monster.x<345||monster.x>525)monster.v*=-1;
+   monster.guard=(Math.floor(frame/145)%2===0)?1:0;
+   monster.attackTimer--;
+   if(monster.attackTimer<=0){enemyShots.push({x:monster.x+5,y:monster.y+42,vx:-2.5,vy:-.25});monster.attackTimer=105;}
+   for(let i=fireballs.length-1;i>=0;i--){
+    const f=fireballs[i];f.x+=f.vx;
+    if(f.x>monster.x-4&&f.x<monster.x+monster.w&&f.y>monster.y&&f.y<monster.y+monster.h){
+     if(monster.guard===0){monster.hp--;$('count').textContent=`MONSTRUO: ${monster.hp} ♥`;setMessage(monster.hp>0?'¡Impacto! El monstruo perdió una vida.':'¡Lo venciste! Corre hacia la salida.');}
+     else setMessage('¡El escudo bloqueó tu bola de fuego! Espera a que baje la defensa.');
+     fireballs.splice(i,1);
+    }else if(f.x>W+10||f.x< -10)fireballs.splice(i,1);
+   }
+   for(let i=enemyShots.length-1;i>=0;i--){
+    const f=enemyShots[i];f.x+=f.vx;f.y+=f.vy;
+    if(Math.abs(f.x-(player.x+11))<17&&Math.abs(f.y-(player.y+15))<19&&player.inv===0){
+     enemyShots.splice(i,1);lose('¡El monstruo te alcanzó con su poder! Vuelve a intentarlo.');
+    }else if(f.x<0)enemyShots.splice(i,1);
+   }
+   if(monster.hp<=0){monster=null;enemyShots=[];setMessage('¡Monstruo derrotado! Llega a la bandera.');}
+  }
+  if(!monster&&player.x>goal.x-15)winLevel();
+ }else if(level===3&&ball){
+  if(ball.vx!==0){
+   ball.x+=ball.vx;ball.y+=ball.vy;ball.vy+=.09;ball.vx*=.996;
+   if(ball.y>ground-ball.r){ball.y=ground-ball.r;ball.vy=0;ball.vx*=.94;}
+  }
+  if(ball.x+ball.r>=560&&ball.x-ball.r<=602&&ball.y>ground-95+ball.r&&ball.y<ground-ball.r){score++;$('count').textContent=`GOLES: ${score} / 3`;setMessage(['¡GOOOL! ¡Uno más!','¡GOOOL! ¡Falta uno!','¡GOOOL! ¡Desafío completado!'][score-1]);if(score>=3){winLevel()}else{ball.x=165;ball.y=ground-18;ball.vx=ball.vy=0;player.x=48}}
+  if(ball.x>615||ball.y>ground+10||(ball.vx!==0&&Math.abs(ball.vx)<0.35&&ball.x<552)){
+   ball.x=165;ball.y=ground-18;ball.vx=ball.vy=0;setMessage('No entró esta vez. Acércate al balón y prueba otro intento.');
+  }
+  const closeToBall=Math.abs((player.x+player.w/2)-ball.x)<64&&ball.vx===0&&Math.abs((player.y+player.h)-ground)<20;
+  $('kick').style.display=closeToBall?'inline-block':'none';
+ }
+}
+function actionButton(){
+ if(level===1&&won){startLevel(2)}else if(level===2&&won){startLevel(3)}else if(level===3&&won){startLevel(1)}
+}
+window.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key===' '||e.key==='ArrowUp'||e.key==='w')jump()});
+window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')castFire()});
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();touchDir=d;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{if(touchDir===d)touchDir=null}))});
+$('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});$('fire').addEventListener('pointerdown',e=>{e.preventDefault();castFire()});$('kick').addEventListener('pointerdown',e=>{e.preventDefault();kickBall()});
+$('overButton').addEventListener('click',()=>{
+ if(finaleReady){
+  finaleReady=false;$('overlay').style.display='none';
+  irisTransition(()=>{startLevel(1);$('count').textContent='★ 0 / 3';});
+ }else if(won){
+  $('overlay').style.display='none';
+  irisTransition(()=>showAdventureMap(level));
+ }else{
+  $('overlay').style.display='none';
+  irisTransition(()=>startLevel(level));
+ }
+});
+$('mapContinue').addEventListener('click',()=>{
+ irisTransition(()=>{
+  $('mapOverlay').style.display='none';
+  if(level<3){
+   startLevel(level+1);
+  }else{
+   // Pantalla final independiente: desde aquí JUGAR DE NUEVO reinicia el juego, sin volver al mapa.
+   won=true;gameOver=false;finaleReady=true;
+   $('overTitle').textContent='¡FELIZ CUMPLEAÑOS, RICARDO!';
+   $('overText').textContent='Completaste los tres desafíos de esta aventura. ¡Espero que hayas disfrutado el viaje! ★';
+   $('overButton').textContent='JUGAR DE NUEVO';
+   $('overlay').style.display='flex';
+  }
+ });
+});
+
+function loop(){update();draw();requestAnimationFrame(loop)}
+$('startGame').addEventListener('click',()=>{$('intro').style.display='none';startLevel(1)});startLevel(1);loop();
+})();
+</script>
+</body>
+</html>
